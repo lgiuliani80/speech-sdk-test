@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Configuration;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using OpenAI.Audio;
 
 if (!TestCRuntime.IsVC14RuntimeInstalled())
 {
@@ -104,6 +105,96 @@ switch (config.GetValue("Speech:Type", "sst"))
                 }
 
                 Console.WriteLine("Enter text to synthesize (or type 'exit' to quit):");
+            }
+        }
+        break;
+
+    case "whisper":
+        {
+            string? apiKey = config["Whisper:ApiKey"];
+            string model = config["Whisper:Model"] ?? "whisper-1";
+            
+            if (string.IsNullOrEmpty(apiKey))
+            {
+                Console.Error.WriteLine("Whisper:ApiKey is required for Whisper mode. Please provide it via configuration.");
+                return;
+            }
+
+            var client = new AudioClient(model, apiKey);
+            
+            Console.WriteLine("Whisper Speech-to-Text");
+            Console.WriteLine($"Model: {model}");
+            Console.WriteLine($"Language: {config["Whisper:Language"] ?? "auto-detect"}");
+            Console.WriteLine();
+            Console.WriteLine("Please provide the path to an audio file to transcribe:");
+            Console.WriteLine("(Supported formats: mp3, mp4, mpeg, mpga, m4a, wav, webm)");
+            
+            string? audioFilePath;
+            while ((audioFilePath = Console.ReadLine()) != null && !string.IsNullOrWhiteSpace(audioFilePath))
+            {
+                if (audioFilePath.ToLower() == "exit")
+                {
+                    break;
+                }
+
+                if (!File.Exists(audioFilePath))
+                {
+                    Console.WriteLine($"File not found: {audioFilePath}");
+                    Console.WriteLine("Please provide a valid audio file path (or type 'exit' to quit):");
+                    continue;
+                }
+
+                try
+                {
+                    Console.WriteLine($"Transcribing: {Path.GetFileName(audioFilePath)}...");
+                    
+                    var transcriptionOptions = new AudioTranscriptionOptions
+                    {
+                        ResponseFormat = AudioTranscriptionFormat.Verbose,
+                        Temperature = config.GetValue("Whisper:Temperature", 0.0f)
+                    };
+                    
+                    if (!string.IsNullOrEmpty(config["Whisper:Language"]))
+                    {
+                        transcriptionOptions.Language = config["Whisper:Language"];
+                    }
+
+                    if (!string.IsNullOrEmpty(config["Whisper:Prompt"]))
+                    {
+                        transcriptionOptions.Prompt = config["Whisper:Prompt"];
+                    }
+
+                    var result = await client.TranscribeAudioAsync(audioFilePath, transcriptionOptions).ConfigureAwait(false);
+                    
+                    if (result?.Value != null)
+                    {
+                        Console.WriteLine();
+                        Console.WriteLine("=== Transcription ===");
+                        Console.WriteLine(result.Value.Text);
+                        
+                        if (result.Value.Language != null)
+                        {
+                            Console.WriteLine();
+                            Console.WriteLine($"Detected Language: {result.Value.Language}");
+                        }
+                        
+                        if (result.Value.Duration.HasValue)
+                        {
+                            Console.WriteLine($"Duration: {result.Value.Duration.Value.TotalSeconds:F2} seconds");
+                        }
+                    }
+                    else
+                    {
+                        Console.WriteLine("No transcription result received.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error transcribing audio: {ex.Message}");
+                }
+                
+                Console.WriteLine();
+                Console.WriteLine("Please provide another audio file path (or type 'exit' to quit):");
             }
         }
         break;

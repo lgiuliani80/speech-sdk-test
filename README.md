@@ -13,6 +13,12 @@ You can run the program by passing all configuration values as command line para
 - `--Speech:Type <type>`: The type of speech service to use. Supported values:
   - `stt`: Speech-to-Text (default)
   - `tts`: Text-to-Speech (if supported by the endpoint and implementation)
+  - `whisper`: OpenAI Whisper Speech-to-Text
+- `--Whisper:ApiKey <key>`: Your OpenAI API key (required when using `whisper` type)
+- `--Whisper:Model <model>`: The Whisper model to use (optional, default: `whisper-1`)
+- `--Whisper:Language <language>`: Language code for transcription (optional, default: auto-detect)
+- `--Whisper:Temperature <temperature>`: Temperature for the transcription (optional, default: 0.0, range: 0.0-1.0)
+- `--Whisper:Prompt <prompt>`: Optional text to guide the model's style or continue a previous audio segment
 - `--Proxy:Host <host>`: Proxy host (optional); use 'localhost' for Fiddler
 - `--Proxy:Port <port>`: Proxy port (optional); use '8888' for Fiddler
 
@@ -34,12 +40,25 @@ With proxy settings:
 ./TTSSpeachSDKWSS.exe --Speech:SubscriptionKey YOUR_KEY --Speech:Endpoint https://YOUR_REGION.stt.speech.microsoft.com --Proxy:Host proxy.example.com --Proxy:Port 8080
 ```
 
+Using OpenAI Whisper:
+
+```
+./TTSSpeachSDKWSS.exe --Speech:Type whisper --Whisper:ApiKey YOUR_OPENAI_API_KEY --Whisper:Model whisper-1
+```
+
+With Whisper language specification:
+
+```
+./TTSSpeachSDKWSS.exe --Speech:Type whisper --Whisper:ApiKey YOUR_OPENAI_API_KEY --Whisper:Language en
+```
+
 ## Notes
 - If both `SubscriptionKey` and `AuthorizationToken` are provided, `AuthorizationToken` takes precedence.
-- The endpoint must be a valid Azure Speech endpoint URL.
-- If no language is specified, the default is `en-US`.
-- Proxy settings are optional and only needed if your network requires them.
-- The `Speech:Type` option allows you to select between speech-to-text (`stt`) and text-to-speech (`tts`) modes, depending on the specified endpoint
+- The endpoint must be a valid Azure Speech endpoint URL (required for `stt` and `tts` modes).
+- If no language is specified, the default is `en-US` for Azure Speech services.
+- Proxy settings are optional and only needed if your network requires them (not used for Whisper mode).
+- The `Speech:Type` option allows you to select between speech-to-text (`stt`), text-to-speech (`tts`), or OpenAI Whisper (`whisper`) modes.
+- For Whisper mode, you need an OpenAI API key. The Whisper service supports transcription of audio files in various formats (mp3, mp4, mpeg, mpga, m4a, wav, webm).
 
 ## Output
 
@@ -49,3 +68,8 @@ With proxy settings:
 
 ### TTS (Text-to-Speech)
 - The program will read aloud the text entered in the console.
+
+### Whisper (OpenAI Speech-to-Text)
+- The program will prompt you to provide the path to an audio file.
+- After providing a valid file path, the program will transcribe the audio and display the text.
+- You can continue providing more audio files to transcribe, or type 'exit' to quit.
