@@ -3,6 +3,9 @@ using Microsoft.Extensions.Configuration;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using OpenAI.Audio;
+using Azure.AI.OpenAI;
+using Azure;
+using Azure.Identity;
 
 if (!TestCRuntime.IsVC14RuntimeInstalled())
 {
@@ -112,18 +115,41 @@ switch (config.GetValue("Speech:Type", "sst"))
     case "whisper":
         {
             string? apiKey = config["Whisper:ApiKey"];
-            string model = config["Whisper:Model"] ?? "whisper-1";
+            string? whisperEndpoint = config["Whisper:Endpoint"];
+            string deployment = config["Whisper:Deployment"] ?? "whisper";
+            bool useEntraId = config.GetValue("Whisper:UseEntraId", false);
             
-            if (string.IsNullOrEmpty(apiKey))
+            if (string.IsNullOrEmpty(whisperEndpoint))
             {
-                Console.Error.WriteLine("Whisper:ApiKey is required for Whisper mode. Please provide it via configuration.");
+                Console.Error.WriteLine("Whisper:Endpoint is required for Whisper mode. Please provide it via configuration.");
                 return;
             }
-
-            var client = new AudioClient(model, apiKey);
             
-            Console.WriteLine("Whisper Speech-to-Text");
-            Console.WriteLine($"Model: {model}");
+            AzureOpenAIClient azureClient;
+            
+            if (useEntraId)
+            {
+                // Use Entra ID (formerly Azure AD) authentication with DefaultAzureCredential
+                Console.WriteLine("Using Entra ID authentication with DefaultAzureCredential...");
+                azureClient = new AzureOpenAIClient(new Uri(whisperEndpoint), new DefaultAzureCredential());
+            }
+            else
+            {
+                // Use API key authentication
+                if (string.IsNullOrEmpty(apiKey))
+                {
+                    Console.Error.WriteLine("Whisper:ApiKey is required when not using Entra ID. Please provide it via configuration or set Whisper:UseEntraId to true.");
+                    return;
+                }
+                azureClient = new AzureOpenAIClient(new Uri(whisperEndpoint), new AzureKeyCredential(apiKey));
+            }
+
+            var client = azureClient.GetAudioClient(deployment);
+            
+            Console.WriteLine("Azure OpenAI Whisper Speech-to-Text");
+            Console.WriteLine($"Endpoint: {whisperEndpoint}");
+            Console.WriteLine($"Deployment: {deployment}");
+            Console.WriteLine($"Authentication: {(useEntraId ? "Entra ID (DefaultAzureCredential)" : "API Key")}");
             Console.WriteLine($"Language: {config["Whisper:Language"] ?? "auto-detect"}");
             Console.WriteLine();
             Console.WriteLine("Please provide the path to an audio file to transcribe:");
